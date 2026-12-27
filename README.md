@@ -99,7 +99,9 @@ A autenticação foi construída do zero, com foco em segurança:
 | **ESLint** | Padronização do código |
 
 ### Infraestrutura
-- **Docker Compose**: sobe banco, API e front-end com um único comando.
+- **Docker**: em produção, uma única imagem reúne PostgreSQL, API e front-end. Em desenvolvimento, o
+  Docker Compose sobe só o banco.
+- **GitHub Actions**: publica a imagem no GitHub Container Registry a cada push na `main`.
 
 ---
 
@@ -123,7 +125,9 @@ CatiForms/
 │       ├── pages/          # Telas da aplicação
 │       ├── components/     # Componentes reutilizáveis
 │       └── layouts/        # Layouts (autenticado, público, login)
-└── compose.yaml            # Ambiente de desenvolvimento
+├── deploy/                 # Compose de produção e entrypoint da imagem
+├── Dockerfile              # Imagem única de produção
+└── compose.yaml            # Banco de dados para desenvolvimento
 ```
 
 O back-end segue uma arquitetura em camadas (**routes → middlewares → controllers → services**),
@@ -149,10 +153,11 @@ relacionadas**.
 
 ---
 
-## 🚀 Como executar
+## 🚀 Como executar (desenvolvimento)
 
 ### Pré-requisitos
-- [Docker](https://www.docker.com/) com Docker Compose.
+- [Node.js 24](https://nodejs.org/)
+- [Docker](https://www.docker.com/) com Docker Compose, usado só para o banco.
 
 ### Passo a passo
 
@@ -160,12 +165,23 @@ relacionadas**.
 git clone https://github.com/jsantos43/CatiForms.git
 cd CatiForms
 
-cp api/.env.example api/.env
-
+# Banco de dados
 docker compose up -d
 
-# Crie as tabelas no banco (só na primeira execução)
-docker compose exec api npm run db:update
+# API
+cd api
+cp .env.example .env
+npm install
+npm run db:update   # cria as tabelas (repita quando o contrato mudar)
+npm run dev
+```
+
+Em outro terminal, o front-end:
+
+```bash
+cd app
+npm install
+npm run dev
 ```
 
 Pronto! Acesse **http://localhost:5173**.
@@ -180,10 +196,55 @@ Pronto! Acesse **http://localhost:5173**.
 
 | Variável | Descrição |
 | --- | --- |
-| `DATABASE_URL` | String de conexão do PostgreSQL (no Docker, o `compose.yaml` já define esse valor) |
+| `DATABASE_URL` | String de conexão do PostgreSQL |
 | `PORT` | Porta da API (padrão `3000`, a mesma que o proxy do front-end usa) |
 | `NODE_ENV` | `development` ou `production` (em produção os cookies passam a exigir HTTPS) |
 | `JWT_SECRET` | Segredo usado para assinar os tokens. Use um valor longo e aleatório. |
+
+---
+
+## 📦 Deploy
+
+A imagem `ghcr.io/jsantos43/catiforms` contém tudo: PostgreSQL, API e front-end. No servidor basta o
+Docker e o arquivo [`deploy/compose.yaml`](deploy/compose.yaml):
+
+```bash
+mkdir catiforms && cd catiforms
+# copie o deploy/compose.yaml para cá e ajuste a porta e o BASE_PATH
+docker compose up -d
+```
+
+As tabelas são criadas e atualizadas sozinhas quando o container inicia. Se uma atualização for perder
+dados, ela é recusada e o container não sobe: veja o motivo em `docker compose logs`.
+
+O nginx do servidor só repassa as requisições para a porta publicada. O caminho é o mesmo do `BASE_PATH`
+(com ele vazio, use `location /`), e o `proxy_pass` não leva barra no fim:
+
+```nginx
+location /catiforms {
+    proxy_pass http://127.0.0.1:9000;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+O site precisa de **HTTPS**, porque os cookies de login não são enviados sem ele.
+
+| Tarefa | Comando |
+| --- | --- |
+| Atualizar | `docker compose pull && docker compose up -d` |
+| Ver logs | `docker compose logs -f` |
+| Backup com o site no ar | `docker compose exec -T catiforms pg_dump -U catiforms catiforms > backup.sql` |
+| Migrar de servidor | `docker compose down`, copie a pasta inteira (com `sudo`, mantendo donos e permissões) e rode `docker compose up -d` no novo |
+
+A pasta `data/` guarda o banco e o segredo do JWT, gerado na primeira execução. Não a copie com o
+container ligado: a cópia do banco pode sair corrompida.
+
+### Publicação da imagem
+
+Cada push na `main` faz o GitHub Actions gerar e publicar uma imagem nova. O servidor não é alterado:
+para atualizá-lo, rode o comando "Atualizar" da tabela acima.
 
 ---
 

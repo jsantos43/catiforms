@@ -1,6 +1,6 @@
 import type { ApiErrorBody } from './types';
 
-// A API fica em <base>/api: em dev o Vite repassa /api (vite.config.ts); em produção o nginx faz o mesmo.
+// A API fica em <base>/api: em dev o Vite repassa /api (vite.config.ts); em produção a própria API atende nesse caminho.
 // Pode ser trocado por env.
 const BASE_URL = import.meta.env.VITE_API_URL ?? `${import.meta.env.BASE_URL}api`;
 

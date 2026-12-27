@@ -1,0 +1,10 @@
+# Só o que a imagem precisa entra no build. O .env nunca pode ir para a imagem.
+**/node_modules
+**/dist
+**/.env
+.git
+.github
+.vscode
+data
+*.md
+*.pdf

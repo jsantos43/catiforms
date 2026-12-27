@@ -1,25 +1,24 @@
-# Banco de dados de produção. Só o Postgres roda no Docker; a API roda pelo systemd.
-#   docker compose -f deploy/compose.yaml up -d
-name: catiforms-prod
+# Produção. No servidor basta este arquivo:
+#   docker compose up -d                          (iniciar)
+#   docker compose pull && docker compose up -d   (atualizar)
+name: catiforms
 
 services:
-  db:
-    image: postgres:18
+  catiforms:
+    image: ghcr.io/jsantos43/catiforms:latest
+    container_name: catiforms
     restart: unless-stopped
-    environment:
-      POSTGRES_USER: catiforms
-      POSTGRES_PASSWORD: catiforms
-      POSTGRES_DB: catiforms
-    # Só no localhost: o banco não fica exposto para a internet.
+    # Tempo para o banco fechar com segurança
+    stop_grace_period: 30s
     ports:
-      - '127.0.0.1:5432:5432'
+      # AJUSTE: porta do servidor (à esquerda), a mesma do proxy_pass no nginx.
+      # O 127.0.0.1 deixa a porta acessível só para o nginx, não para a internet.
+      - '127.0.0.1:9000:80'
+    environment:
+      # AJUSTE: caminho onde o site fica
+      #   ""           -> catiforms.meusite.com ou meusite.com
+      #   "/catiforms" -> meusite.com/catiforms
+      BASE_PATH: '/catiforms'
     volumes:
-      - db-data:/var/lib/postgresql
-    healthcheck:
-      test: ['CMD-SHELL', 'pg_isready -U catiforms -d catiforms']
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-volumes:
-  db-data:
+      # AJUSTE: pasta do servidor que guarda o banco e o segredo do login (à esquerda)
+      - ./data:/var/lib/postgresql
