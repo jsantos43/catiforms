@@ -11,7 +11,6 @@ const required = (name: string): string => {
 export const env = {
   port: Number(process.env['PORT'] ?? 3000),
   databaseUrl: required('DATABASE_URL'),
-  isProd: process.env['NODE_ENV'] === 'production',
   jwtSecret: required('JWT_SECRET'),
   apiPublicPath: (process.env['API_PUBLIC_PATH'] ?? '/api').replace(/\/$/, ''),
   // Só na imagem de produção: pasta do front-end compilado e caminho onde o site fica.

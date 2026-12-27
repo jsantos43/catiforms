@@ -6,10 +6,15 @@ import Service from '../services/Auth.js';
 
 const refreshCookiePath = () => `${env.apiPublicPath}/auth`;
 
-const setAuthCookies = (res: Response, tokens: { accessToken: string; refreshToken: string }) => {
+// `Secure` só quando o acesso é por HTTPS: em HTTP o navegador descartaria os cookies.
+const setAuthCookies = (
+  req: Pick<Request, 'secure'>,
+  res: Response,
+  tokens: { accessToken: string; refreshToken: string },
+) => {
   res.cookie('accessToken', tokens.accessToken, {
     httpOnly: true,
-    secure: env.isProd,
+    secure: req.secure,
     sameSite: 'lax',
     path: env.apiPublicPath,
     maxAge: env.accessTokenTtl * 1000,
@@ -17,7 +22,7 @@ const setAuthCookies = (res: Response, tokens: { accessToken: string; refreshTok
 
   res.cookie('refreshToken', tokens.refreshToken, {
     httpOnly: true,
-    secure: env.isProd,
+    secure: req.secure,
     sameSite: 'lax',
     path: refreshCookiePath(),
     maxAge: env.refreshTokenTtl * 1000,
@@ -41,7 +46,7 @@ class Auth {
         req.body.password,
       );
 
-      setAuthCookies(res, { accessToken, refreshToken });
+      setAuthCookies(req, res, { accessToken, refreshToken });
 
       return res.status(200).json({ success: true, user });
     } catch (err) {
@@ -53,7 +58,7 @@ class Auth {
     try {
       const tokens = await Service.refresh(req.cookies?.['refreshToken']);
 
-      setAuthCookies(res, tokens);
+      setAuthCookies(req, res, tokens);
 
       return res.status(200).json({ success: true });
     } catch (err) {

@@ -198,7 +198,7 @@ Pronto! Acesse **http://localhost:5173**.
 | --- | --- |
 | `DATABASE_URL` | String de conexão do PostgreSQL |
 | `PORT` | Porta da API (padrão `3000`, a mesma que o proxy do front-end usa) |
-| `NODE_ENV` | `development` ou `production` (em produção os cookies passam a exigir HTTPS) |
+| `NODE_ENV` | `development` ou `production` |
 | `JWT_SECRET` | Segredo usado para assinar os tokens. Use um valor longo e aleatório. |
 
 ---
@@ -229,7 +229,9 @@ location /catiforms {
 }
 ```
 
-O site precisa de **HTTPS**, porque os cookies de login não são enviados sem ele.
+O login funciona em HTTP e em HTTPS. Em HTTPS os cookies recebem a marca `Secure`, o que depende do
+`X-Forwarded-Proto` acima. Prefira **HTTPS** em sites abertos na internet: em HTTP, senhas e cookies
+passam pela rede sem criptografia.
 
 | Tarefa | Comando |
 | --- | --- |
